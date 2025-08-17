@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Onur Chatting</title>
+  <style>
+    body { margin:0; font-family:sans-serif; background:#121212; color:white; }
+    header { background:#075E54; padding:15px; text-align:center; font-size:20px; font-weight:bold; color:white; display:flex; justify-content:space-between; align-items:center; }
+    #profile { display:flex; align-items:center; gap:10px; }
+    #profile img { width:30px; height:30px; border-radius:50%; object-fit:cover; }
+    #chat { height:65vh; overflow-y:auto; padding:10px; background:#0d0d0d; }
+    .message { max-width:70%; padding:10px; margin:5px; border-radius:10px; position:relative; word-wrap:break-word; }
+    .me { background:#056162; margin-left:auto; }
+    .other { background:#262d31; margin-right:auto; }
+    .username { font-size:12px; opacity:0.7; }
+    .time { font-size:10px; position:absolute; bottom:3px; right:8px; opacity:0.6; }
+    #inputArea { display:flex; background:#202c33; padding:10px; }
+    #messageInput { flex:1; padding:10px; border:none; border-radius:20px; outline:none; }
+    button { margin-left:5px; padding:10px 15px; border:none; border-radius:50%; background:#075E54; color:white; }
+    .deleteBtn { font-size:10px; color:red; cursor:pointer; display:block; margin-top:5px; text-align:right; }
+    #login { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; }
+    #login input { padding:10px; border:none; border-radius:10px; margin-bottom:10px; width:80%; }
+    #login button { padding:10px 20px; border:none; border-radius:10px; background:#075E54; color:white; }
+    #login img { width:80px; height:80px; border-radius:50%; margin-bottom:10px; object-fit:cover; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>Onur Chatting</div>
+    <div id="profile">
+      <img id="profilePic" src="" alt="Profil">
+      <span id="profileName"></span>
+    </div>
+  </header>
+
+  <!-- Giriş ekranı -->
+  <div id="login">
+    <h2>Profilini Ayarla</h2>
+    <img id="preview" src="https://via.placeholder.com/80?text=PP">
+    <input type="file" id="profileInput" accept="image/*">
+    <input type="text" id="usernameInput" placeholder="Adınızı yazın">
+    <input type="text" id="statusInput" placeholder="Durumunuz (örn. Meşgul)">
+    <button onclick="startChat()">Giriş Yap</button>
+  </div>
+
+  <!-- Sohbet ekranı -->
+  <div id="chatApp" style="display:none;">
+    <div id="chat"></div>
+    <div id="inputArea">
+      <input type="text" id="messageInput" placeholder="Mesaj yaz...">
+      <button onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-app.js";
+    import { getDatabase, ref, push, onChildAdded, remove } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCGtiscjlxNrjMy0JIWSmg1xJ5Beqpe_1o",
+      authDomain: "messen-7526f.firebaseapp.com",
+      projectId: "messen-7526f",
+      storageBucket: "messen-7526f.firebasestorage.app",
+      messagingSenderId: "586198763347",
+      appId: "1:586198763347:web:4fb30c0a8018f4228f03a6",
+      databaseURL: "https://messen-7526f-default-rtdb.firebaseio.com/"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const messagesRef = ref(db, "messages");
+
+    let username = "";
+    let profilePic = "";
+    let statusText = "";
+
+    // Profil resmi seçildiğinde göster
+    document.getElementById("profileInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          document.getElementById("preview").src = ev.target.result;
+          profilePic = ev.target.result; // base64 olarak kaydet
+        }
+        reader.readAsDataURL(file);
+      }
+    });
+
+    // giriş
+    window.startChat = () => {
+      const name = document.getElementById("usernameInput").value.trim();
+      const stat = document.getElementById("statusInput").value.trim();
+      if (!name) return alert("Lütfen ad girin!");
+      username = name;
+      statusText = stat || "Çevrimiçi";
+      document.getElementById("login").style.display = "none";
+      document.getElementById("chatApp").style.display = "block";
+      document.getElementById("profileName").innerText = username + " - " + statusText;
+      document.getElementById("profilePic").src = profilePic || "https://via.placeholder.com/30?text=PP";
+    };
+
+    // mesaj gönder
+    window.sendMessage = () => {
+      const text = document.getElementById("messageInput").value.trim();
+      if (text === "") return;
+      push(messagesRef, {
+        user: username,
+        text: text,
+        time: new Date().toLocaleTimeString(),
+        profile: profilePic,
+        status: statusText
+      });
+      document.getElementById("messageInput").value = "";
+    };
+
+    // mesajları getir
+    onChildAdded(messagesRef, (data) => {
+      const msg = data.val();
+      const msgId = data.key;
+
+      const div = document.createElement("div");
+      div.className = "message " + (msg.user === username ? "me" : "other");
+
+      div.innerHTML = `
+        <div class="username">
+          <img src="${msg.profile || 'https://via.placeholder.com/20?text=U'}" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;"> 
+          ${msg.user} <span style="font-size:10px;opacity:0.6;">(${msg.status})</span>
+        </div>
+        ${msg.text}
+        <div class="time">${msg.time}</div>
+      `;
+
+      // silme butonu sadece kendi mesajında
+      if (msg.user === username) {
+        const delBtn = document.createElement("span");
+        delBtn.className = "deleteBtn";
+        delBtn.innerText = "🗑 Herkesten Sil";
+        delBtn.onclick = () => remove(ref(db, "messages/" + msgId));
+        div.appendChild(delBtn);
+      }
+
+      document.getElementById("chat").appendChild(div);
+      document.getElementById("chat").scrollTop = document.getElementById("chat").scrollHeight;
+    });
+  </script>
+</body>
+</html>
